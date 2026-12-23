@@ -1,5 +1,5 @@
 // Service worker for "Blythe's Daily Routine": seamless auto-updates + Web Push notifications.
-const SW_VERSION = 'v20261224-035500';
+const SW_VERSION = 'v20261224-041000';
 const CACHE_NAME = 'blythe-hq-shell-' + SW_VERSION;
 const SHELL_ASSETS = [
   './',
@@ -13,6 +13,18 @@ const SHELL_ASSETS = [
   './avatars/blythe-happy.webp',
   './avatars/blythe-sad.webp',
   './avatars/blythe-proud.webp',
+  './avatars/blythe-casual-neutral.webp',
+  './avatars/blythe-casual-happy.webp',
+  './avatars/blythe-casual-sad.webp',
+  './avatars/blythe-casual-proud.webp',
+  './avatars/blythe-business-neutral.webp',
+  './avatars/blythe-business-happy.webp',
+  './avatars/blythe-business-sad.webp',
+  './avatars/blythe-business-proud.webp',
+  './avatars/blythe-dress-neutral.webp',
+  './avatars/blythe-dress-happy.webp',
+  './avatars/blythe-dress-sad.webp',
+  './avatars/blythe-dress-proud.webp',
 ];
 
 self.addEventListener('install', (event) => {
