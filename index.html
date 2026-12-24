@@ -813,7 +813,7 @@
     function goalReminderPayload() { return []; }
 
     async function pushApi(path, body) {
-      const res = await fetch(PUSH_API_BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await fetch(PUSH_API_BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
       let data = {};
       try { data = await res.json(); } catch (e) {}
       return { status: res.status, data };
@@ -835,7 +835,10 @@
     }
     async function currentSubscription() {
       if (!('serviceWorker' in navigator)) return null;
-      const reg = await navigator.serviceWorker.getRegistration('./');
+      let reg = await navigator.serviceWorker.getRegistration('./');
+      if (!reg) { try { reg = await navigator.serviceWorker.register('./sw.js'); } catch (e) { reg = null; } }
+      // Right after opening, the registration may not be active yet; wait so boot re-sync is not skipped.
+      if (reg && !reg.active) { try { reg = await navigator.serviceWorker.ready; } catch (e) {} }
       if (!reg || !reg.pushManager) return null;
       return reg.pushManager.getSubscription();
     }
@@ -901,16 +904,70 @@
       pushSyncTimer = setTimeout(() => { pushSyncTimer = null; resyncPushReminders(false); }, 1200);
     }
     async function resyncPushReminders(force) {
-      if (!reminderSettings.enabled) return;
       try {
+        if (!pushSupported() || Notification.permission !== 'granted') return;
         const sub = await currentSubscription();
         if (!sub) return;
+        if (!reminderSettings.enabled) { reminderSettings.enabled = true; saveReminderSettings(); if (ui.tab === 'schedule') render(); }
         const sig = JSON.stringify([reminderPayload(), scheduleItemsPayload(), replyRemindersPayload(), tzOffsetEastMin()]);
         if (!force && sig === lastPushSyncSig) return;
         const r = await syncSubscriptionToServer(sub);
         if (r.data && r.data.ok) lastPushSyncSig = sig;
       } catch (e) {}
     }
+
+
+    // Foreground timed alerts: while the app is open, show a real system notification for every due
+    // timed item (same tag as the push server, so a later push replaces it instead of duplicating).
+    const FG_FIRED_KEY = 'blythe_hq_fg_fired_v1';
+    function showLocalNotification(title, body, tag) {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+        navigator.serviceWorker.getRegistration('./').then(reg => reg ? reg.showNotification(title, { body: body || '', icon: './icon-192.png', badge: './favicon.png', tag, data: { url: './' } }) : null).catch(() => {});
+      } catch (e) {}
+    }
+    function checkForegroundTimedAlerts() {
+      try {
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const nowMs = Date.now();
+        const now = new Date(nowMs);
+        const date = todayStr();
+        const minutes = now.getHours() * 60 + now.getMinutes();
+        let fired = {};
+        try { fired = JSON.parse(localStorage.getItem(FG_FIRED_KEY) || '{}') || {}; } catch (e) { fired = {}; }
+        const due = [];
+        const mark = (k) => { if (fired[k]) return false; fired[k] = date; return true; };
+        reminderPayload().forEach(r => {
+          if (!r || r.enabled === false || !TIME_RE.test(r.time || '')) return;
+          if (r.date && r.date !== date) return;
+          const [h, m] = r.time.split(':').map(Number);
+          const t = h * 60 + m;
+          if (minutes < t || minutes >= t + 15) return;
+          if (mark(r.id + '@' + date)) due.push({ title: r.title, body: r.body, tag: 'blythe-hq-' + r.id });
+        });
+        scheduleItemsPayload().forEach(ev => {
+          const startMs = epochOf(ev.date, ev.time);
+          if (!Number.isFinite(startMs)) return;
+          const stamp = ev.date + 'T' + ev.time;
+          if (nowMs >= startMs - 30 * 60000 && nowMs < startMs && mark('sched30:' + ev.id + '@' + stamp)) due.push({ title: 'In 30 mins: ' + ev.title, body: (ev.category || 'Schedule') + ' starts at ' + fmtTime(ev.time) + '. Quick prep check!', tag: 'blythe-hq-sched30:' + ev.id });
+          if (nowMs >= startMs && nowMs < startMs + 15 * 60000 && mark('sched0:' + ev.id + '@' + stamp)) due.push({ title: 'Starting now: ' + ev.title, body: 'Time for your ' + (ev.category || 'scheduled') + ' session, Blythe!', tag: 'blythe-hq-sched0:' + ev.id });
+        });
+        replyRemindersPayload().forEach(rp => {
+          if (rp.date && rp.date !== date) return;
+          const [h, m] = rp.time.split(':').map(Number);
+          const t = h * 60 + m;
+          const stamp = date + '@' + rp.time;
+          const t12 = fmtTime(rp.time);
+          if (t - 10 >= 0 && minutes >= t - 10 && minutes < t - 10 + 10 && mark('reply10:' + rp.id + '@' + stamp)) due.push({ title: 'In 10 mins: Reply to ' + rp.person, body: (rp.tag || 'Reply') + ' reminder at ' + t12, tag: 'blythe-hq-reply10:' + rp.id });
+          if (minutes >= t && minutes < t + 15 && mark('reply0:' + rp.id + '@' + stamp)) due.push({ title: 'Reply to ' + rp.person, body: 'Quick ' + (rp.tag || 'message') + ' follow-up scheduled for ' + t12, tag: 'blythe-hq-reply0:' + rp.id });
+        });
+        Object.keys(fired).forEach(k => { if (fired[k] !== date && !String(fired[k]).startsWith(date)) { if (String(fired[k]) < addDaysKey(date, -1)) delete fired[k]; } });
+        try { localStorage.setItem(FG_FIRED_KEY, JSON.stringify(fired)); } catch (e) {}
+        due.forEach(d => showLocalNotification(d.title, d.body, d.tag));
+      } catch (e) {}
+    }
+    setInterval(checkForegroundTimedAlerts, 20000);
 
     // Notification tap deep link: show what the alert was about.
     function showNotifContext() {
@@ -1309,7 +1366,7 @@
         field('Category', pickHtml('cat', LUCKY_CATS, 'Launch')) +
         field('Priority', pickHtml('prio', LUCKY_PRIO, 'This Week')) +
         dateTimeFields('f', 'Due date (optional)', todayStr(), '17:00') +
-        remindRow('fRemind', 'Remind me', false) +
+        remindRow('fRemind', 'Remind me', true) +
         field('Owner / Notes', '<textarea class="inp" id="fNotes" maxlength="200" placeholder="Optional"></textarea>'),
         ({ val, pick, sw }) => {
           const title = val('fTitle'); if (!title) return 'Add a title first.';
@@ -1339,7 +1396,7 @@
         field('Tag', pickHtml('tag', REPLY_TAGS, 'Lucky Beauty')) +
         field('Context Note', '<input type="text" class="inp" id="fNote" maxlength="140" placeholder="What is it about? (optional)" />') +
         dateTimeFields('f', 'Remind on', todayStr(), nowTimeStr()) +
-        remindRow('fRemind', 'Push reminder', false),
+        remindRow('fRemind', 'Push reminder', true),
         ({ val, pick, sw }) => {
           const person = val('fTitle'); if (!person) return 'Add the person\'s name first.';
           state.hq.replies.unshift({ id: uid('rp_'), person: person.slice(0, 80), tag: pick('tag') || 'Personal', note: val('fNote'), date: DATE_RE.test(val('fDate')) ? val('fDate') : todayStr(), time: TIME_RE.test(val('fTime')) ? val('fTime') : '', remind: sw('fRemind'), done: false });
@@ -1352,7 +1409,7 @@
         field('Platform', pickHtml('plat', POST_PLATFORMS, 'IG Post')) +
         field('Brand / Campaign tag', '<input type="text" class="inp" id="fCamp" maxlength="60" placeholder="Optional" />') +
         dateTimeFields('f', 'Target post date', todayStr(), '19:00') +
-        remindRow('fRemind', 'Push reminder', false) +
+        remindRow('fRemind', 'Push reminder', true) +
         field('Caption / Audio notes', '<textarea class="inp" id="fNotes" maxlength="200" placeholder="Optional"></textarea>'),
         ({ val, pick, sw }) => {
           const title = val('fTitle'); if (!title) return 'Add a title or hook first.';
@@ -1540,10 +1597,11 @@
         });
       }
       resyncPushReminders(false);
+      setTimeout(checkForegroundTimedAlerts, 2500);
       // Keep Next Up countdown fresh
       setInterval(() => { if (ui.tab === 'today' && !document.getElementById('sheetBg')) render(); }, 60000);
       let lastDay = todayStr();
-      document.addEventListener('visibilitychange', () => { if (!document.hidden && todayStr() !== lastDay) { lastDay = todayStr(); render(); } });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && todayStr() !== lastDay) { lastDay = todayStr(); render(); } if (!document.hidden) { resyncPushReminders(false); checkForegroundTimedAlerts(); } });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
