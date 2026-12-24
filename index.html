@@ -211,12 +211,51 @@
     .btn-row { display: flex; gap: 8px; }
     .btn-row .btn { flex: 1; }
 
-    /* ===== Reset ===== */
-    .reset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .reset-chip { display: flex; align-items: center; gap: 9px; padding: 12px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); text-align: left; font-size: 13px; font-weight: 800; }
-    .reset-chip .rc-ic { width: 30px; height: 30px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--rose-soft); font-size: 15px; flex-shrink: 0; }
-    .reset-chip.on { background: var(--rose-soft); border-color: var(--rose); }
-    .reset-chip.on .rc-ic { background: var(--rose); color: #fff; }
+    /* ===== Take Care of You (water + sleep) ===== */
+    :root {
+      --water: #3E8FC4; --water-deep: #2A6E9C; --water-soft: #E1F0F8;
+      --water-fill: linear-gradient(180deg, #7CC4EA, #3E8FC4);
+      --sleep: #7B5AA6; --sleep-soft: #EEE6F7;
+    }
+    html[data-theme="dark"] {
+      --water: #7CC4EA; --water-deep: #A6D8F2; --water-soft: #1B2E3B;
+      --water-fill: linear-gradient(180deg, #9AD4F2, #5AA9D8);
+      --sleep: #BFA3E6; --sleep-soft: #2E2440;
+    }
+    .care-pill.done { background: var(--water-soft); color: var(--water-deep); }
+    .care-block { padding: 12px; border-radius: 18px; background: var(--card-2); border: 1px solid var(--line); }
+    .care-block + .care-block { margin-top: 10px; }
+    .care-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .care-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--ink); }
+    .care-ic { width: 26px; height: 26px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .care-ic svg { width: 15px; height: 15px; display: block; }
+    .care-ic.water { background: var(--water-soft); color: var(--water); }
+    .care-ic.sleep { background: var(--sleep-soft); color: var(--sleep); }
+    .care-count { font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+    .care-count b { color: var(--water-deep); }
+    .care-count.sleep b { color: var(--sleep); }
+    .care-undo { width: 26px; height: 26px; border-radius: 9px; margin-left: 6px; font-size: 16px; font-weight: 900; line-height: 1; background: var(--card); border: 1px solid var(--line); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+    .care-undo:disabled { opacity: 0.35; }
+    .water-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+    .glass { position: relative; height: 46px; border-radius: 7px 7px 12px 12px; background: var(--card); border: 1.5px solid var(--line); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+    .glass .gl-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--water-fill); transition: height 0.28s ease; }
+    .glass .gl-num { position: relative; z-index: 1; font-size: 10px; font-weight: 900; color: var(--muted); padding-bottom: 5px; }
+    .glass.on { border-color: var(--water); box-shadow: 0 0 0 2px var(--water-soft), 0 4px 10px rgba(62, 143, 196, 0.22); }
+    .glass.on .gl-fill { height: 78%; }
+    .glass.on .gl-num { color: #fff; }
+    .glass.full { animation: glassPop 0.35s ease; }
+    @keyframes glassPop { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+    .care-note { margin-top: 10px; font-size: 12.5px; font-weight: 700; line-height: 1.45; color: var(--muted); }
+    .care-note.good { color: var(--water-deep); }
+    .care-note.sleep-good { color: var(--sleep); }
+    .sleep-chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .sleep-chip { padding: 10px 0; border-radius: 12px; font-size: 13px; font-weight: 800; background: var(--card); border: 1.5px solid var(--line); color: var(--ink); }
+    .sleep-chip.on { background: var(--sleep); border-color: var(--sleep); color: #fff; }
+    html[data-theme="dark"] .sleep-chip.on { color: #1A0F16; }
+    .sleep-steps { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .sleep-step { flex: 1; padding: 9px 0; border-radius: 12px; font-size: 12.5px; font-weight: 800; background: var(--sleep-soft); color: var(--sleep); }
+    .sleep-step:disabled { opacity: 0.4; }
+    .sleep-clear { padding: 9px 12px; border-radius: 12px; font-size: 12px; font-weight: 800; color: var(--muted); border: 1px solid var(--line); background: var(--card); }
 
     /* ===== Segmented switches ===== */
     .seg { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
@@ -519,7 +558,7 @@
     function defaultState() {
       return {
         outfit: 'casual',
-        hq: { shoots: [], lucky: [], brands: [], replies: [], posts: [], resets: {}, custom: [], migrated: false },
+        hq: { shoots: [], lucky: [], brands: [], replies: [], posts: [], resets: {}, waterByDate: {}, sleepByDate: {}, custom: [], migrated: false },
         settings: { morningOn: true, morningTime: '07:00', shootAlerts: true, vipPostAlerts: true },
       };
     }
@@ -535,6 +574,7 @@
       }
       ['shoots', 'lucky', 'brands', 'replies', 'posts', 'custom'].forEach(k => { if (!Array.isArray(s.hq[k])) s.hq[k] = []; });
       if (!s.hq.resets || typeof s.hq.resets !== 'object') s.hq.resets = {};
+      ['waterByDate', 'sleepByDate'].forEach(k => { if (!s.hq[k] || typeof s.hq[k] !== 'object' || Array.isArray(s.hq[k])) s.hq[k] = {}; });
       if (!TIME_RE.test(s.settings.morningTime || '')) s.settings.morningTime = '07:00';
       return s;
     }
@@ -1024,12 +1064,117 @@
     const REPLY_TAGS = ['Lucky Beauty', 'Acting', 'Brand', 'PR', 'Personal'];
     const POST_PLATFORMS = ['IG Post', 'IG Story', 'TikTok', 'Lucky Beauty'];
     const POST_STAGES = ['Idea', 'Filmed', 'Ready', 'Posted'];
-    const RESETS = [
-      { id: 'water', label: 'Water', icon: '\ud83d\udca7' },
-      { id: 'skin', label: 'Skin & Glam check', icon: '\u2728' },
-      { id: 'quiet', label: '5-min Quiet Reset', icon: '\ud83c\udf3f' },
-      { id: 'voice', label: 'Voice & Sleep', icon: '\ud83c\udf19' },
-    ];
+    // =====================================================================
+    // TAKE CARE OF YOU (water + sleep check-in)
+    // =====================================================================
+    const WATER_GOAL = 8;
+    const SLEEP_GOAL = 8;
+    const WATER_DROP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c-3.2 4.1-6.5 7.8-6.5 12a6.5 6.5 0 0 0 13 0c0-4.2-3.3-7.9-6.5-12z"/></svg>';
+    const SLEEP_MOON_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
+    function waterToday() {
+      const v = state.hq.waterByDate[todayStr()];
+      return (typeof v === 'number' && isFinite(v)) ? Math.max(0, Math.min(WATER_GOAL, Math.round(v))) : 0;
+    }
+    function sleepOn(key) {
+      const v = state.hq.sleepByDate[key];
+      return (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.min(14, v) : null;
+    }
+    function fmtH(h) { return (Math.round(h * 10) / 10) + 'h'; }
+    function formatExtra(h) {
+      const v = Math.max(0.5, Math.round(h * 2) / 2);
+      return v + (v === 1 ? ' hour' : ' hours');
+    }
+    function waterStatus(n) {
+      if (n <= 0) return 'Start with your first glass whenever you can.';
+      if (n <= 3) return 'Good start! Keep sipping through the day.';
+      if (n < WATER_GOAL) return 'Halfway there! Just ' + (WATER_GOAL - n) + ' more to go.';
+      return '8 of 8 glasses done! Hydrated and glowing today.';
+    }
+    function sleepStatus() {
+      const t = todayStr();
+      const y = addDaysKey(t, -1);
+      const today = sleepOn(t);
+      const yest = sleepOn(y);
+      const yShort = yest !== null && yest < SLEEP_GOAL;
+      const out = { text: '', good: false };
+      if (today === null) {
+        if (yShort) {
+          const deficit = SLEEP_GOAL - yest;
+          out.text = deficit > 3
+            ? 'Yesterday was ' + fmtH(yest) + '. Try to get at least an extra 2 to 3 hours tonight to catch up.'
+            : 'Yesterday was ' + fmtH(yest) + '. Try to get an extra ' + formatExtra(deficit) + ' tonight to catch up.';
+        } else if (yest !== null) {
+          out.text = 'You got ' + fmtH(yest) + ' yesterday. Log last night\'s sleep whenever you\'re up.';
+        } else {
+          out.text = 'Tap your hours to log how much sleep you got.';
+        }
+        return out;
+      }
+      if (yShort) {
+        const yDeficit = Math.max(0, SLEEP_GOAL - yest);
+        const tSurplus = today - SLEEP_GOAL;
+        if (today < SLEEP_GOAL) {
+          const extra = Math.min(3, Math.max(1, Math.round((SLEEP_GOAL - today + yDeficit * 0.5) * 2) / 2));
+          out.text = 'You got ' + fmtH(today) + ' today after ' + fmtH(yest) + ' yesterday. Try to sleep an extra ' + formatExtra(extra) + ' tonight to catch up.';
+        } else if (tSurplus >= yDeficit) {
+          out.text = 'You got ' + fmtH(today) + ' today and caught up from yesterday\'s ' + fmtH(yest) + '. Proud of you for resting!';
+          out.good = true;
+        } else {
+          const extra = Math.min(2, Math.round((yDeficit - tSurplus) * 2) / 2);
+          out.text = 'Nice ' + fmtH(today) + ' today! Just an extra ' + formatExtra(extra) + ' tonight and you\'re fully caught up from yesterday.';
+        }
+        return out;
+      }
+      if (today < 7) {
+        const extra = Math.min(3, Math.round((SLEEP_GOAL - today) * 2) / 2);
+        out.text = 'Only ' + fmtH(today) + ' today. Take it easy when you can and try to sleep an extra ' + formatExtra(extra) + ' tonight.';
+      } else if (today < SLEEP_GOAL) {
+        out.text = fmtH(today) + ' today. Almost at 8h, try to wind down a little earlier tonight.';
+      } else {
+        out.text = fmtH(today) + ' logged! Well rested and ready for the day.';
+        out.good = true;
+      }
+      return out;
+    }
+    function renderTakeCare() {
+      const t = todayStr();
+      const w = waterToday();
+      const sl = sleepOn(t);
+      let pill = w + '/8 water', pillDone = false;
+      if (w >= WATER_GOAL && sl !== null && sl >= SLEEP_GOAL) { pill = 'Hydrated &amp; Rested'; pillDone = true; }
+      else if (w >= WATER_GOAL) { pill = 'Hydrated'; pillDone = true; }
+      else if (sl !== null && sl >= SLEEP_GOAL) { pill = 'Rested'; pillDone = true; }
+      let glasses = '';
+      for (let i = 1; i <= WATER_GOAL; i++) {
+        glasses += '<button type="button" class="glass tap' + (i <= w ? ' on' : '') + (w >= WATER_GOAL ? ' full' : '') + '" data-water="' + i + '" aria-pressed="' + (i <= w) + '" aria-label="Glass ' + i + ' of ' + WATER_GOAL + '"><span class="gl-fill"></span><span class="gl-num">' + i + '</span></button>';
+      }
+      let chips = '';
+      [4, 5, 6, 7, 8, 9].forEach(h => {
+        chips += '<button type="button" class="sleep-chip tap' + (sl === h ? ' on' : '') + '" data-sleep-set="' + h + '" aria-pressed="' + (sl === h) + '">' + h + 'h</button>';
+      });
+      const ss = sleepStatus();
+      return '<section class="card" id="takeCareCard"><div class="card-head"><div><h2 class="card-title">Take Care of You</h2><p class="card-sub">Water &amp; sleep check-in for today.</p></div><span class="count-pill care-pill' + (pillDone ? ' done' : '') + '" id="carePill">' + pill + '</span></div>' +
+        '<div class="care-block" id="waterBlock"><div class="care-head"><span class="care-title"><span class="care-ic water">' + WATER_DROP_SVG + '</span>Water</span>' +
+          '<span class="care-count"><b id="waterCount">' + w + '</b> / 8 glasses<button type="button" class="care-undo tap" data-water-undo aria-label="Remove one glass"' + (w <= 0 ? ' disabled' : '') + '>&minus;</button></span></div>' +
+          '<div class="water-grid">' + glasses + '</div>' +
+          '<p class="care-note' + (w >= WATER_GOAL ? ' good' : '') + '" id="waterNote">' + waterStatus(w) + '</p></div>' +
+        '<div class="care-block" id="sleepBlock"><div class="care-head"><span class="care-title"><span class="care-ic sleep">' + SLEEP_MOON_SVG + '</span>Sleep</span>' +
+          '<span class="care-count sleep" id="sleepBadge">' + (sl === null ? 'Not logged' : '<b>' + fmtH(sl) + '</b>') + '</span></div>' +
+          '<p class="care-note" style="margin:0 0 10px;">How much sleep did you get?</p>' +
+          '<div class="sleep-chips">' + chips + '</div>' +
+          '<div class="sleep-steps"><button type="button" class="sleep-step tap" data-sleep-step="-0.5" aria-label="Half an hour less"' + (sl !== null && sl <= 0 ? ' disabled' : '') + '>&minus;0.5h</button>' +
+          '<button type="button" class="sleep-step tap" data-sleep-step="0.5" aria-label="Half an hour more"' + (sl !== null && sl >= 14 ? ' disabled' : '') + '>+0.5h</button>' +
+          (sl !== null ? '<button type="button" class="sleep-clear tap" data-sleep-clear>Clear</button>' : '') + '</div>' +
+          '<p class="care-note' + (ss.good ? ' sleep-good' : '') + '" id="sleepNote">' + ss.text + '</p></div>' +
+        '</section>';
+    }
+    function setSleepToday(v) {
+      const t = todayStr();
+      if (v === null) { delete state.hq.sleepByDate[t]; }
+      else { state.hq.sleepByDate[t] = Math.max(0, Math.min(14, Math.round(v * 2) / 2)); }
+      if (sleepStatus().good) flashAvatarMood('happy', 2600);
+      saveState(); render();
+    }
     function cycle(list, cur) { const i = list.indexOf(cur); return list[(i + 1) % list.length]; }
     function hatKind(hat) { return hat === 'Modeling' ? 'brand' : 'shoot'; }
     function prioRank(p) { return p === 'Urgent' ? 0 : p === 'This Week' ? 1 : 2; }
@@ -1167,11 +1312,8 @@
         '<div class="it-actions"><button type="button" class="act-btn tap" data-wait-done="' + w.type + ':' + esc(w.id) + '">' + (w.type === 'lucky' ? 'Approved' : 'Replied') + '</button></div></div>').join('') + '</div>';
       html += '</section>';
 
-      // Between-takes reset
-      const rs = state.hq.resets[t] || {};
-      const rsCount = RESETS.filter(r => rs[r.id]).length;
-      html += '<section class="card"><div class="card-head"><div><h2 class="card-title">Between-Takes Reset</h2><p class="card-sub">Tiny check-ins between scenes. No pressure.</p></div><span class="count-pill">' + rsCount + ' of 4</span></div>' +
-        '<div class="reset-grid">' + RESETS.map(r => '<button type="button" class="reset-chip tap' + (rs[r.id] ? ' on' : '') + '" data-reset="' + r.id + '" aria-pressed="' + !!rs[r.id] + '"><span class="rc-ic">' + (rs[r.id] ? '&#10003;' : r.icon) + '</span><span>' + r.label + '</span></button>').join('') + '</div></section>';
+      // Take Care of You (water + sleep check-in)
+      html += renderTakeCare();
       html += '</div>';
       return html;
     }
@@ -1577,15 +1719,33 @@
         flashAvatarMood('happy');
         saveState(); render(); return;
       }
-      const rs = t.closest('[data-reset]');
-      if (rs) {
+      const wt = t.closest('[data-water]');
+      if (wt) {
         const k = todayStr();
-        const cur = state.hq.resets[k] || {};
-        cur[rs.dataset.reset] = !cur[rs.dataset.reset];
-        state.hq.resets[k] = cur;
-        if (cur[rs.dataset.reset]) flashAvatarMood('proud', 2000);
+        const n = Number(wt.dataset.water);
+        const cur = waterToday();
+        const next = (n === cur) ? n - 1 : n;
+        state.hq.waterByDate[k] = next;
+        if (next >= WATER_GOAL) flashAvatarMood('happy', 2600);
         saveState(); render(); return;
       }
+      const wu = t.closest('[data-water-undo]');
+      if (wu) {
+        const k = todayStr();
+        state.hq.waterByDate[k] = Math.max(0, waterToday() - 1);
+        saveState(); render(); return;
+      }
+      const sset = t.closest('[data-sleep-set]');
+      if (sset) { setSleepToday(Number(sset.dataset.sleepSet)); return; }
+      const sst = t.closest('[data-sleep-step]');
+      if (sst) {
+        const cur = sleepOn(todayStr());
+        const d = Number(sst.dataset.sleepStep);
+        setSleepToday(cur === null ? (d > 0 ? d : 0) : cur + d);
+        return;
+      }
+      const scl = t.closest('[data-sleep-clear]');
+      if (scl) { setSleepToday(null); return; }
       const cyc = t.closest('[data-cycle]');
       if (cyc) {
         const [type, id] = cyc.dataset.cycle.split(':');
