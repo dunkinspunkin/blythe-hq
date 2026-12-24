@@ -118,6 +118,11 @@
     .hdr-right { display: flex; align-items: center; gap: 8px; }
     .icon-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--rose-soft); color: var(--rose-deep); display: flex; align-items: center; justify-content: center; }
     .date-badge { padding: 8px 12px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .hdr > div:first-child { min-width: 0; }
+    .hdr-right { flex: none; }
+    .hdr.hdr-today { align-items: center; }
+    .hdr-title.hidden { display: none; }
+    .icon-btn svg { width: 18px; height: 18px; display: block; }
 
     main { flex: 1; padding: 6px 16px calc(112px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 14px; }
     .stack { display: flex; flex-direction: column; gap: 14px; }
@@ -285,6 +290,8 @@
     .ncb button { margin-left: auto; font-weight: 900; color: var(--rose-deep); padding: 0 4px; }
     .push-status { font-size: 12px; font-weight: 700; padding: 9px 11px; border-radius: 12px; margin-top: 10px; background: var(--rose-soft); color: var(--rose-deep); }
     .push-status.err { background: #FBE1DE; color: #B3342C; }
+    .set-notif .btn-row { margin-top: 10px; }
+    .set-notif .switch-row:last-of-type { border-bottom: none; }
     .muted-note { font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.45; }
 
     /* ===== Birthday celebration ===== */
@@ -419,6 +426,7 @@
       </div>
       <div class="hdr-right">
         <button id="themeToggleBtn" type="button" class="icon-btn tap" aria-label="Switch theme"></button>
+        <button id="settingsBtn" type="button" class="icon-btn tap" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         <div class="date-badge" id="headerDateBadge">Today</div>
       </div>
     </header>
@@ -854,7 +862,7 @@
       });
     }
     let pushStatusMsg = null;
-    function setPushStatus(text, err) { pushStatusMsg = { text, err: !!err }; if (ui.tab === 'schedule') render(); }
+    function setPushStatus(text, err) { pushStatusMsg = { text, err: !!err }; if (ui.tab === 'schedule') render(); refreshSettingsNotif(); }
     async function enableReminders() {
       if (!pushSupported()) {
         if (isIosDevice() && !isInstalledStandalone()) setPushStatus('To get lock-screen notifications on iPhone, add this app to your Home Screen and open it from its icon first.', true);
@@ -908,7 +916,7 @@
         if (!pushSupported() || Notification.permission !== 'granted') return;
         const sub = await currentSubscription();
         if (!sub) return;
-        if (!reminderSettings.enabled) { reminderSettings.enabled = true; saveReminderSettings(); if (ui.tab === 'schedule') render(); }
+        if (!reminderSettings.enabled) { reminderSettings.enabled = true; saveReminderSettings(); if (ui.tab === 'schedule') render(); refreshSettingsNotif(); }
         const sig = JSON.stringify([reminderPayload(), scheduleItemsPayload(), replyRemindersPayload(), tzOffsetEastMin()]);
         if (!force && sig === lastPushSyncSig) return;
         const r = await syncSubscriptionToServer(sub);
@@ -1093,7 +1101,6 @@
       // Hero
       const todays = itemsOnDay(t).filter(i => !i.done).length;
       html += '<section class="card hero">' +
-        '<div class="hero-top"><span class="role-pill">CEO &amp; ACTRESS</span><span class="hero-day">' + esc(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })) + '</span></div>' +
         renderAvatarStage() +
         '<p class="hero-greet">Heyyy Blythe! Let\'s get your day organized.</p>' +
         '<p class="hero-note">' + (todays ? todays + (todays === 1 ? ' thing' : ' things') + ' on your plate today' : 'Nothing on your plate yet today') + '</p>' +
@@ -1240,6 +1247,20 @@
         '<button type="button" class="mini-x" data-del="reply:' + esc(r.id) + '" aria-label="Delete">&#10005;</button></div></div>';
     }
 
+    function notificationsCardHtml() {
+      const on = reminderSettings.enabled;
+      let html = '';
+      html += '<section class="card"><div class="card-head"><div><h2 class="card-title">Notifications &amp; Alerts</h2><p class="card-sub">' + (on ? 'Lock-screen notifications are on' : 'Lock-screen notifications are off') + '</p></div><span class="count-pill">' + (on ? 'On' : 'Off') + '</span></div>' +
+        '<div class="btn-row">' + (on ? '<button type="button" class="btn soft tap" data-action="test-push">Send Test</button><button type="button" class="btn ghost tap" data-action="push-off">Turn Off</button>' : '<button type="button" class="btn tap block" data-action="push-on">Enable iPhone Push Notifications</button>') + '</div>' +
+        (pushStatusMsg ? '<div class="push-status' + (pushStatusMsg.err ? ' err' : '') + '">' + esc(pushStatusMsg.text) + '</div>' : '') +
+        '<div style="margin-top:8px;">' +
+        '<div class="switch-row"><div><p class="sr-label">Morning Call Sheet briefing</p><p class="sr-sub">A morning summary of your day</p></div><div style="display:flex; align-items:center; gap:8px;"><input type="time" class="inp" id="morningTime" value="' + esc(state.settings.morningTime) + '" style="width:118px; padding:8px 10px;" aria-label="Morning briefing time" /><button type="button" class="sw' + (state.settings.morningOn ? ' on' : '') + '" data-setting="morningOn" role="switch" aria-checked="' + !!state.settings.morningOn + '" aria-label="Morning briefing"></button></div></div>' +
+        '<div class="switch-row"><div><p class="sr-label">30-min Shoot &amp; Call Time alerts</p><p class="sr-sub">Heads-up 30 minutes before and at call time</p></div><button type="button" class="sw' + (state.settings.shootAlerts ? ' on' : '') + '" data-setting="shootAlerts" role="switch" aria-checked="' + !!state.settings.shootAlerts + '" aria-label="Shoot alerts"></button></div>' +
+        '<div class="switch-row"><div><p class="sr-label">VIP Reply, Post &amp; Deadline reminders</p><p class="sr-sub">Reminders you set on replies, posts, brands, and Lucky Beauty</p></div><button type="button" class="sw' + (state.settings.vipPostAlerts ? ' on' : '') + '" data-setting="vipPostAlerts" role="switch" aria-checked="' + !!state.settings.vipPostAlerts + '" aria-label="VIP and post reminders"></button></div>' +
+        '</div><p class="muted-note" style="margin-top:8px;">Changes save automatically.</p></section>';
+      return html;
+    }
+
     // =====================================================================
     // SCHEDULE (calendar + notifications + settings)
     // =====================================================================
@@ -1271,21 +1292,12 @@
         '<div class="it-body"><p class="it-title">' + esc(i.title) + '</p><p class="it-meta">' + esc(i.sub) + '</p></div></div>').join('') + '</div>';
       html += '</section>';
 
-      // Notifications
-      const on = reminderSettings.enabled;
-      html += '<section class="card"><div class="card-head"><div><h2 class="card-title">Notifications &amp; Alerts</h2><p class="card-sub">' + (on ? 'Lock-screen notifications are on' : 'Lock-screen notifications are off') + '</p></div><span class="count-pill">' + (on ? 'On' : 'Off') + '</span></div>' +
-        '<div class="btn-row">' + (on ? '<button type="button" class="btn soft tap" data-action="test-push">Send Test</button><button type="button" class="btn ghost tap" data-action="push-off">Turn Off</button>' : '<button type="button" class="btn tap block" data-action="push-on">Enable iPhone Push Notifications</button>') + '</div>' +
-        (pushStatusMsg ? '<div class="push-status' + (pushStatusMsg.err ? ' err' : '') + '">' + esc(pushStatusMsg.text) + '</div>' : '') +
-        '<div style="margin-top:8px;">' +
-        '<div class="switch-row"><div><p class="sr-label">Morning Call Sheet briefing</p><p class="sr-sub">A morning summary of your day</p></div><div style="display:flex; align-items:center; gap:8px;"><input type="time" class="inp" id="morningTime" value="' + esc(state.settings.morningTime) + '" style="width:118px; padding:8px 10px;" aria-label="Morning briefing time" /><button type="button" class="sw' + (state.settings.morningOn ? ' on' : '') + '" data-setting="morningOn" role="switch" aria-checked="' + !!state.settings.morningOn + '" aria-label="Morning briefing"></button></div></div>' +
-        '<div class="switch-row"><div><p class="sr-label">30-min Shoot &amp; Call Time alerts</p><p class="sr-sub">Heads-up 30 minutes before and at call time</p></div><button type="button" class="sw' + (state.settings.shootAlerts ? ' on' : '') + '" data-setting="shootAlerts" role="switch" aria-checked="' + !!state.settings.shootAlerts + '" aria-label="Shoot alerts"></button></div>' +
-        '<div class="switch-row"><div><p class="sr-label">VIP Reply, Post &amp; Deadline reminders</p><p class="sr-sub">Reminders you set on replies, posts, brands, and Lucky Beauty</p></div><button type="button" class="sw' + (state.settings.vipPostAlerts ? ' on' : '') + '" data-setting="vipPostAlerts" role="switch" aria-checked="' + !!state.settings.vipPostAlerts + '" aria-label="VIP and post reminders"></button></div>' +
-        '</div><p class="muted-note" style="margin-top:8px;">Changes save automatically.</p>';
+      // Quick Reminders (notification controls now live in the Settings sheet)
       // custom reminders
-      html += '<div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line);"><div class="card-head" style="margin-bottom:8px;"><h3 class="card-title" style="font-size:14px;">Quick Reminders</h3><button type="button" class="btn ghost tap" data-action="add-custom">+ Add</button></div>';
+      html += '<section class="card"><div class="card-head" style="margin-bottom:8px;"><h3 class="card-title" style="font-size:14px;">Quick Reminders</h3><button type="button" class="btn ghost tap" data-action="add-custom">+ Add</button></div>';
       if (!state.hq.custom.length) html += '<p class="muted-note">No quick reminders yet. Add a one-time reminder for anything on your mind.</p>';
       else html += '<div class="list">' + state.hq.custom.slice().sort((a, b) => String(a.date + a.time).localeCompare(String(b.date + b.time))).map(c => '<div class="item" style="--accent: var(--personal)"><div class="it-time">' + esc(fmtTime(c.time)) + '</div><div class="it-body"><p class="it-title">' + esc(c.label) + '</p><p class="it-meta">' + esc(fmtDate(c.date)) + '</p></div><button type="button" class="mini-x" data-del="custom:' + esc(c.id) + '" aria-label="Delete">&#10005;</button></div>').join('') + '</div>';
-      html += '</div></section>';
+      html += '</section>';
 
       // Settings
       const dark = getTheme() === 'dark';
@@ -1468,11 +1480,34 @@
     function renderTabs() {
       document.getElementById('tabbar').innerHTML = TABS.map(t => '<button type="button" class="tab tap' + (ui.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '" aria-current="' + (ui.tab === t[0] ? 'page' : 'false') + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('');
     }
+    // Settings sheet (gear button in the header): notification controls live here.
+    function refreshSettingsNotif() {
+      const box = document.getElementById('settingsNotifications');
+      if (!box) return;
+      box.innerHTML = notificationsCardHtml();
+    }
+    function openSettingsSheet() {
+      const host = document.getElementById('sheetHost');
+      host.innerHTML = '<div class="sheet-bg" id="sheetBg"><div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="Settings"><div class="grab"></div>' +
+        '<div class="sheet-head"><h3 class="sheet-title">Settings</h3><button type="button" class="icon-btn tap" id="sheetClose" aria-label="Close">&#10005;</button></div>' +
+        '<div class="set-notif" id="settingsNotifications"></div>' +
+        '<div class="btn-row" style="margin-top:14px;"><button type="button" class="btn ghost tap" id="sheetCancel">Close</button></div></div></div>';
+      const bg = document.getElementById('sheetBg');
+      const close = () => { host.innerHTML = ''; render(); };
+      bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+      document.getElementById('sheetClose').addEventListener('click', close);
+      document.getElementById('sheetCancel').addEventListener('click', close);
+      refreshSettingsNotif();
+    }
+
     function render() {
       const main = document.getElementById('mainContent');
       const scroll = main.scrollTop;
-      document.getElementById('hdrTitle').textContent = TAB_TITLES[ui.tab];
-      document.getElementById('headerDateBadge').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const hdrTitleEl = document.getElementById('hdrTitle');
+      hdrTitleEl.textContent = TAB_TITLES[ui.tab];
+      hdrTitleEl.classList.toggle('hidden', ui.tab === 'today');
+      document.querySelector('.hdr').classList.toggle('hdr-today', ui.tab === 'today');
+      document.getElementById('headerDateBadge').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
       main.innerHTML = ui.tab === 'today' ? renderToday() : ui.tab === 'work' ? renderWork() : ui.tab === 'social' ? renderSocial() : renderSchedule();
       main.scrollTop = scroll;
       renderTabs();
@@ -1576,6 +1611,29 @@
         window.scrollTo(0, 0);
       });
       document.getElementById('themeToggleBtn').addEventListener('click', () => { applyTheme(getTheme() === 'dark' ? 'light' : 'dark'); render(); });
+      document.getElementById('settingsBtn').addEventListener('click', openSettingsSheet);
+      const sheetHostEl = document.getElementById('sheetHost');
+      sheetHostEl.addEventListener('click', (e) => {
+        if (!document.getElementById('settingsSheet')) return;
+        const act = e.target.closest('[data-action]');
+        if (act) {
+          const a = act.dataset.action;
+          if (a === 'push-on') enableReminders();
+          else if (a === 'push-off') turnOffReminders();
+          else if (a === 'test-push') sendTestPush();
+          return;
+        }
+        const st = e.target.closest('[data-setting]'); if (!st) return;
+        const k = st.dataset.setting;
+        state.settings[k] = !state.settings[k];
+        saveState(); saveReminderSettings(); refreshSettingsNotif();
+      });
+      sheetHostEl.addEventListener('change', (e) => {
+        if (!document.getElementById('settingsSheet')) return;
+        if (e.target && e.target.id === 'morningTime') {
+          if (TIME_RE.test(e.target.value)) { state.settings.morningTime = e.target.value; saveState(); saveReminderSettings(); showToast('Morning briefing time saved'); }
+        }
+      });
       document.getElementById('mainContent').addEventListener('change', (e) => {
         if (e.target && e.target.id === 'morningTime') {
           if (TIME_RE.test(e.target.value)) { state.settings.morningTime = e.target.value; saveState(); saveReminderSettings(); showToast('Morning briefing time saved'); }
