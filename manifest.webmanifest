@@ -3,7 +3,6 @@
   "short_name": "Blythe",
   "description": "Blythe's daily routine organizer for Lucky Beauty, acting schedules, replies, social posts, and reminders.",
   "scope": "./",
-  "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#fdf8f6",
