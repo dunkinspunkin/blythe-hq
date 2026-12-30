@@ -1,5 +1,5 @@
 // Service worker for "Blythe's Daily Routine": seamless auto-updates + Web Push notifications.
-const SW_VERSION = 'v20261230-drafts';
+const SW_VERSION = 'v20261230-moodinfo';
 const CACHE_NAME = 'blythe-hq-shell-' + SW_VERSION;
 const SHELL_ASSETS = [
   './',
